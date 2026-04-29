@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Combat Analytics System — 3D LCT</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --olive:#4e5125;--olive-light:#6b6f34;--olive-dark:#2c2e14;--olive-mid:#3a3d1c;
+  --tan:#c4a265;--tan-light:#e8d4a8;--tan-faint:#f5edd8;
+  --danger:#b83232;--success:#1e7a4a;--warn:#a07010;
+  --bg:#1a1c0e;--bg2:#222414;--bg3:#2a2c16;--bg4:#323520;
+  --border:#3e4120;--border2:#4a4e28;
+  --text:#e8d4a8;--text2:#a89870;--text3:#6e6850;
+}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* ── PASSWORD SCREEN ── */
+#lock-screen{
+  position:fixed;inset:0;background:var(--bg);
+  display:flex;align-items:center;justify-content:center;z-index:9999;
+  background-image:repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(255,255,255,.02) 39px,rgba(255,255,255,.02) 40px),
+                   repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(255,255,255,.02) 39px,rgba(255,255,255,.02) 40px);
+}
+.lock-box{text-align:center;max-width:360px;width:90%}
+.lock-emblem{font-size:48px;margin-bottom:20px;opacity:.8}
+.lock-title{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--tan);margin-bottom:4px}
+.lock-sub{font-size:12px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:32px}
+.lock-input-wrap{position:relative;margin-bottom:12px}
+.lock-input{width:100%;padding:13px 16px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;font-family:'Barlow Condensed',sans-serif;font-size:16px;letter-spacing:.1em;color:var(--tan-light);text-align:center;outline:none;transition:border-color .2s}
+.lock-input:focus{border-color:var(--tan)}
+.lock-btn{width:100%;padding:12px;background:var(--olive);border:none;border-radius:8px;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--tan-light);cursor:pointer;transition:background .2s}
+.lock-btn:hover{background:var(--olive-light)}
+.lock-err{font-size:12px;color:var(--danger);margin-top:8px;min-height:16px}
+.lock-classify{font-size:10px;color:var(--text3);letter-spacing:.1em;margin-top:28px;text-transform:uppercase}
+
+/* ── ADMIN LOCK ── */
+#admin-lock{
+  position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;z-index:8000;
+}
+.admin-box{background:var(--bg2);border:1px solid var(--border2);border-radius:12px;padding:32px;max-width:320px;width:90%;text-align:center}
+.admin-box h2{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--danger);margin-bottom:6px}
+.admin-box p{font-size:12px;color:var(--text3);margin-bottom:20px}
+
+/* ── APP SHELL ── */
+#app{display:none}
+.header{background:var(--olive-dark);border-bottom:2px solid var(--tan);padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+.header-title{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--tan)}
+.header-sub{font-size:11px;color:var(--text3);letter-spacing:.06em;margin-top:2px}
+.header-meta{font-size:11px;color:var(--text3);text-align:right}
+
+.tabs{display:flex;background:var(--olive-dark);border-bottom:1px solid var(--border);padding:0 16px;gap:2px;overflow-x:auto}
+.tab{padding:9px 15px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;color:var(--text3);border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s}
+.tab.active{color:var(--tan);border-bottom-color:var(--tan)}
+.tab:hover:not(.active){color:var(--text2)}
+.tab.admin-tab{color:#a04040}
+.tab.admin-tab.active{color:#e06060;border-bottom-color:#e06060}
+
+.content{padding:16px;max-width:100%}
+
+/* ── STAT GRID ── */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:13px;border-left:3px solid var(--olive)}
+.stat .label{font-family:'Barlow Condensed',sans-serif;font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px}
+.stat .value{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:600;color:var(--tan-light)}
+.stat .sub{font-size:11px;color:var(--text3);margin-top:2px}
+.stat.hit{border-left-color:var(--success)}
+.stat.miss{border-left-color:var(--danger)}
+.stat.warn{border-left-color:var(--warn)}
+.stat.ima{border-left-color:#5a8ac4}
+
+/* ── SECTION ── */
+.section-title{font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+
+/* ── CHARTS ── */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px}
+.chart-card.full{grid-column:1/-1}
+
+/* ── FORMS ── */
+.entry-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.field-group{display:flex;flex-direction:column;gap:4px}
+.field-group label{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text3)}
+.field-group input,.field-group select,.field-group textarea{
+  background:var(--bg3);border:1px solid var(--border);border-radius:6px;
+  padding:7px 10px;font-family:'Barlow',sans-serif;font-size:13px;color:var(--tan-light);width:100%;outline:none;transition:border-color .15s
+}
+.field-group input:focus,.field-group select:focus,.field-group textarea:focus{border-color:var(--tan)}
+.field-group select option{background:var(--bg3)}
+.field-group textarea{resize:vertical;min-height:60px}
+
+.btn{padding:8px 18px;border-radius:6px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;transition:all .15s;border:none}
+.btn-primary{background:var(--olive);color:var(--tan-light)}
+.btn-primary:hover{background:var(--olive-light)}
+.btn-secondary{background:transparent;color:var(--text2);border:1px solid var(--border2)}
+.btn-secondary:hover{background:var(--bg3)}
+.btn-danger{background:var(--danger);color:#fff;font-size:11px;padding:5px 10px}
+.btn-admin{background:#7a1a1a;color:#ffcccc;font-size:12px}
+.btn-admin:hover{background:#9a2020}
+
+.form-actions{display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.form-note{font-size:11px;color:var(--text3);flex:1}
+
+/* ── TABLES ── */
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{padding:7px 10px;text-align:left;font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);border-bottom:1px solid var(--border);background:var(--bg3)}
+.data-table td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--text2)}
+.data-table tr:hover td{background:var(--bg3)}
+.table-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;overflow-x:auto}
+
+/* ── BADGES ── */
+.badge{display:inline-block;padding:2px 7px;border-radius:4px;font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.badge-hit{background:rgba(30,122,74,.25);color:#5de0a0;border:1px solid rgba(30,122,74,.4)}
+.badge-miss{background:rgba(184,50,50,.2);color:#ff8080;border:1px solid rgba(184,50,50,.35)}
+.badge-warn{background:rgba(160,112,16,.2);color:#e0b040;border:1px solid rgba(160,112,16,.35)}
+.badge-ima{background:rgba(90,138,196,.2);color:#90c4ff;border:1px solid rgba(90,138,196,.35)}
+
+/* ── LEADERBOARD ── */
+.leaderboard{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.lb-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px}
+.lb-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+.lb-row:last-child{border-bottom:none}
+.lb-rank{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;width:22px;color:var(--text3)}
+.lb-rank.gold{color:#f0c040}
+.lb-rank.silver{color:#b0b8c0}
+.lb-rank.bronze{color:#c07840}
+.lb-name{flex:1;font-size:13px;color:var(--tan-light)}
+.lb-sub{font-size:10px;color:var(--text3)}
+.lb-bar-wrap{width:70px;height:5px;background:var(--bg4);border-radius:3px;overflow:hidden}
+.lb-bar{height:100%;border-radius:3px;background:var(--olive-light)}
+.lb-score{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:600;min-width:38px;text-align:right;color:var(--tan)}
+
+/* ── FILTER ROW ── */
+.filter-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.filter-row select,.filter-row input{font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--text2);font-family:'Barlow',sans-serif}
+
+.empty{text-align:center;padding:40px;color:var(--text3);font-size:13px}
+.success-msg{background:rgba(30,122,74,.2);color:#5de0a0;border:1px solid rgba(30,122,74,.3);padding:8px 12px;border-radius:6px;font-size:12px;margin-bottom:10px;display:none}
+.alert{background:rgba(184,50,50,.2);color:#ff8080;border:1px solid rgba(184,50,50,.3);padding:8px 12px;border-radius:6px;font-size:12px;margin-bottom:10px;display:none}
+
+/* ── IMA SPECIFIC ── */
+.ima-stages{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.ima-stage-card{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px}
+.ima-stage-card .stage-num{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:4px}
+.ima-stage-card .stage-name{font-size:12px;color:var(--text2);margin-bottom:6px}
+.ima-progress{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-top:4px}
+.ima-progress-bar{height:100%;border-radius:2px;background:#5a8ac4;transition:width .3s}
+
+/* ── ADMIN ── */
+.admin-section{background:rgba(120,20,20,.1);border:1px solid rgba(184,50,50,.3);border-radius:10px;padding:16px;margin-bottom:16px}
+.admin-section .section-title{color:#e06060;border-bottom-color:rgba(184,50,50,.3)}
+.admin-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.admin-stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.admin-stat{background:rgba(120,20,20,.12);border:1px solid rgba(184,50,50,.2);border-radius:8px;padding:12px;text-align:center}
+.admin-stat .value{font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:700;color:#ff9090}
+.admin-stat .label{font-size:11px;color:#aa6060;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.export-area{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:10px;font-family:monospace;font-size:10px;color:var(--text3);max-height:150px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;margin-top:8px}
+
+@media(max-width:600px){
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .chart-grid,.leaderboard{grid-template-columns:1fr}
+  .entry-grid,.ima-stages{grid-template-columns:1fr 1fr}
+  .admin-stat-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ── LOCK SCREEN ── -->
+<div id="lock-screen">
+  <div class="lock-box">
+
+    <div class="lock-title">Combat Analytics System</div>
+    <div class="lock-sub">3D LCT · Kaneohe Bay</div>
+    <div class="lock-input-wrap">
+      <input class="lock-input" type="password" id="lock-pw" placeholder="Enter access code" onkeydown="if(event.key==='Enter')unlock()">
+    </div>
+    <button class="lock-btn" onclick="unlock()">Authenticate</button>
+    <div class="lock-err" id="lock-err"></div>
+    <div class="lock-classify">FOUO · For Official Use Only</div>
+    <div style="font-size:11px;color:var(--text3);margin-top:12px">For access, contact Brandon Adams, 3D LCT</div>
+  </div>
+</div>
+
+<!-- ── ADMIN LOCK OVERLAY ── -->
+<div id="admin-lock">
+  <div class="admin-box">
+    <h2>⚠ Admin Access</h2>
+    <p>Enter admin passcode to continue</p>
+    <input class="lock-input" type="password" id="admin-pw" placeholder="Admin code" style="margin-bottom:12px" onkeydown="if(event.key==='Enter')unlockAdmin()">
+    <button class="btn btn-admin" style="width:100%;margin-bottom:8px" onclick="unlockAdmin()">Authenticate Admin</button>
+    <button class="btn btn-secondary" style="width:100%;font-size:12px" onclick="closeAdminLock()">Cancel</button>
+    <div class="lock-err" id="admin-err"></div>
+  </div>
+</div>
+
+<!-- ── APP ── -->
+<div id="app">
+  <div class="header">
+    <div>
+      <div class="header-title">Combat Analytics System</div>
+      <div class="header-sub">3D LCT · Kaneohe Bay</div>
+    </div>
+    <div class="header-meta" id="record-count"></div>
+  </div>
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-tab="dashboard">Dashboard</div>
+    <div class="tab" data-tab="enter">Data Entry</div>
+    <div class="tab" data-tab="imtp">IMTP</div>
+    <div class="tab" data-tab="ima">IMA</div>
+    <div class="tab" data-tab="records">Records</div>
+    <div class="tab" data-tab="leaderboard">Rankings</div>
+    <div class="tab admin-tab" data-tab="admin" id="admin-tab-btn">⚿ Admin</div>
+  </div>
+  <div id="tab-dashboard" class="content"></div>
+  <div id="tab-enter" class="content" style="display:none"></div>
+  <div id="tab-imtp" class="content" style="display:none"></div>
+  <div id="tab-ima" class="content" style="display:none"></div>
+  <div id="tab-records" class="content" style="display:none"></div>
+  <div id="tab-leaderboard" class="content" style="display:none"></div>
+  <div id="tab-admin" class="content" style="display:none"></div>
+</div>
+
+<script>
+// ── AUTH ──────────────────────────────────────────
+const PASS = 'EagleGlobeAnchor';
+const ADMIN_PASS = '1223';
+let adminUnlocked = false;
+
+function unlock(){
+  const v = document.getElementById('lock-pw').value;
+  if(v === PASS){
+    document.getElementById('lock-screen').style.display='none';
+    document.getElementById('app').style.display='block';
+    render('dashboard');
+    updateCount();
+  } else {
+    const e = document.getElementById('lock-err');
+    e.textContent = 'Invalid access code. Try again.';
+    document.getElementById('lock-pw').value='';
+    setTimeout(()=>e.textContent='', 3000);
+  }
+}
+
+function unlockAdmin(){
+  const v = document.getElementById('admin-pw').value;
+  if(v === ADMIN_PASS){
+    adminUnlocked = true;
+    document.getElementById('admin-lock').style.display='none';
+    document.getElementById('admin-pw').value='';
+    showTab('admin');
+  } else {
+    const e = document.getElementById('admin-err');
+    e.textContent = 'Invalid admin code.';
+    document.getElementById('admin-pw').value='';
+    setTimeout(()=>e.textContent='', 2500);
+  }
+}
+
+function closeAdminLock(){
+  document.getElementById('admin-lock').style.display='none';
+  document.getElementById('admin-pw').value='';
+  document.getElementById('admin-err').textContent='';
+}
+
+// ── DATA ──────────────────────────────────────────
+const LEGEND = {
+  companies:['Ares','Banjo','Chaos','MMSL','H&S'],
+  platoons:['1st Platoon','2nd Platoon','3rd Platoon','Hunter Killer','Mortars','Guns','Anti-Armor','HQ'],
+  squads:['1st Squad','2nd Squad','3rd Squad','Hunter Killer','Mortars','Guns','Anti-Armor'],
+  weapons:['Rifle','M4','M27','M110','M240B','MK19','50CAL','M320','MK32','MAAWS','AT4','M67'],
+  targets:['Steel','Paper','Silhouette','Vehicle','Bunker','Structure','Troop Cluster','Marathon','Tank Hold','Other'],
+  zones:['Zone A','Zone B','Zone C','Zone D','Miss'],
+  locations:['Range 5 (Kaneohe Bay)','Range 10 (Kaneohe Bay)','Range 11 (Kaneohe Bay)','MOUT Town (Kaneohe Bay)','Puuloa','PTA','Unknown Distance Range','KRTC','Other'],
+  events:['IMTP','Tables 3-6','Tables 1-3','Unknown Distance','Stress Shoot','Squad Attacks','MAAWS Range','M320 Range','Zero/Confirm','IMA','Other'],
+  rangeCategories:['Close','Mid','Long'],
+  dodic:['M855','M118LR','M855A1','M193','Other'],
+  drills:['20m in 10s','10m in 5s','5m in 2.5s','Moving Forward','Moving Lateral','1 Shot from Low Ready','Bill Drill','1-Reload-1','Standing to Kneeling','Kneeling to Prone','Stand to Prone','Aim Point verification Day','Aim Point verification Night','KDT 100/200/300','SBD (50m-25m)','SOM (15m-3m)','MRC (7m)','Zero (100m)'],
+  drillTypes:['Short Bay','Long Bay','Zero','On the move','Other'],
+  imaStages:[
+    {id:'s1', name:'Stage 1 – 200m Standing', maxPts:10, shots:10, description:'Standing unsupported, 200m, 10 rounds'},
+    {id:'s2', name:'Stage 2 – 300m Kneeling', maxPts:10, shots:10, description:'Kneeling unsupported, 300m, 10 rounds'},
+    {id:'s3', name:'Stage 3 – 500m Prone', maxPts:10, shots:10, description:'Prone unsupported, 500m, 10 rounds'},
+    {id:'s4', name:'Stage 4 – 200m Rapid Fire', maxPts:10, shots:10, description:'Rapid fire standing to kneeling, 200m'},
+    {id:'s5', name:'Stage 5 – 300m Rapid Fire', maxPts:10, shots:10, description:'Rapid fire standing to prone, 300m'},
+    {id:'s6', name:'Stage 6 – Night Fire', maxPts:10, shots:10, description:'Iron sights / NODs, 25m night fire'},
+  ],
+  imaQual:['Unqualified','Marksman','Sharpshooter','Expert']
+};
+
+const DB_KEY = 'cas_3dlct_db';
+
+function saveDB(){
+  try{ localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch(e){}
+}
+
+function loadDB(){
+  try{
+    const saved = localStorage.getItem(DB_KEY);
+    if(saved) return JSON.parse(saved);
+  } catch(e){}
+  return null;
+}
+
+const DEFAULT_DB = {
+  combat:[
+    {id:1,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-09',shooter:'LCpl Smith 1',company:'Ares',platoon:'1st Platoon',squad:'1st Squad',weapon:'Rifle',range:100,target:'Steel',zone:'',hits:4,rounds:5,score:80,result:'Hit',rangeCat:'Close',dodic:'M855',notes:'Standing'},
+    {id:2,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-09',shooter:'LCpl Smith 2',company:'Banjo',platoon:'2nd Platoon',squad:'2nd Squad',weapon:'MAAWS',range:200,target:'Tank Hold',zone:'Zone A',hits:3,rounds:5,score:60,result:'Hit',rangeCat:'Mid',dodic:'M855',notes:'Kneeling'},
+    {id:3,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-24',shooter:'LCpl Smith 3',company:'Chaos',platoon:'3rd Platoon',squad:'3rd Squad',weapon:'M320',range:250,target:'Troop Cluster',zone:'Zone B',hits:5,rounds:10,score:50,result:'Hit',rangeCat:'Mid',dodic:'',notes:''},
+    {id:4,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-25',shooter:'LCpl Smith 4',company:'MMSL',platoon:'Hunter Killer',squad:'Mortars',weapon:'MK32',range:250,target:'Bunker',zone:'Zone C',hits:2,rounds:10,score:20,result:'Hit',rangeCat:'Mid',dodic:'',notes:''},
+    {id:5,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-26',shooter:'LCpl Smith 5',company:'H&S',platoon:'HQ',squad:'Guns',weapon:'M240B',range:475,target:'Bunker',zone:'',hits:20,rounds:30,score:66.7,result:'Hit',rangeCat:'Long',dodic:'',notes:''},
+    {id:6,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-27',shooter:'LCpl Smith 6',company:'Ares',platoon:'1st Platoon',squad:'Anti-Armor',weapon:'AT4',range:200,target:'Steel',zone:'Zone C',hits:0,rounds:1,score:0,result:'Miss',rangeCat:'Mid',dodic:'',notes:''},
+    {id:7,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-28',shooter:'LCpl Smith 7',company:'Banjo',platoon:'2nd Platoon',squad:'1st Squad',weapon:'M4',range:150,target:'Marathon',zone:'',hits:30,rounds:30,score:100,result:'Hit',rangeCat:'Mid',dodic:'',notes:''},
+    {id:8,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-29',shooter:'LCpl Smith 8',company:'Chaos',platoon:'3rd Platoon',squad:'2nd Squad',weapon:'M27',range:150,target:'Steel',zone:'',hits:20,rounds:80,score:25,result:'Hit',rangeCat:'Mid',dodic:'',notes:''},
+    {id:9,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-30',shooter:'LCpl Smith 9',company:'MMSL',platoon:'HQ',squad:'3rd Squad',weapon:'M67',range:20,target:'Bunker',zone:'Miss',hits:0,rounds:1,score:0,result:'Miss',rangeCat:'Close',dodic:'',notes:''},
+    {id:10,event:'Test',location:'Range 5 (Kaneohe Bay)',date:'2026-03-31',shooter:'LCpl Smith 10',company:'H&S',platoon:'Hunter Killer',squad:'1st Squad',weapon:'M110',range:275,target:'Steel',zone:'',hits:5,rounds:5,score:100,result:'Hit',rangeCat:'Mid',dodic:'',notes:''}
+  ],
+  imtp:[
+    {id:1,date:'2026-03-26',location:'KRTC',shooter:'Sgt Adams, B',unit:'A/1/3',drill:'20m in 10s',drillType:'Short Bay',distance:'20m',iteration:1,shots:10,hits:4,time:2.85,hitPct:0.4,notes:'Daytime'},
+    {id:2,date:'2026-03-25',location:'KRTC',shooter:'Cpl Patterson, M',unit:'A/1/1',drill:'Standing to Kneeling',drillType:'Long Bay',distance:'100m',iteration:1,shots:2,hits:1,time:22.68,hitPct:0.5,notes:''},
+    {id:3,date:'2026-03-25',location:'KRTC',shooter:'Cpl Patterson, M',unit:'A/1/1',drill:'Kneeling to Prone',drillType:'Long Bay',distance:'200m',iteration:2,shots:2,hits:2,time:18.40,hitPct:1.0,notes:''},
+    {id:4,date:'2026-03-25',location:'KRTC',shooter:'Cpl Patterson, M',unit:'A/1/1',drill:'Stand to Prone',drillType:'Long Bay',distance:'300m',iteration:3,shots:2,hits:2,time:22.68,hitPct:1.0,notes:''}
+  ],
+  ima:[
+    {id:1,date:'2026-03-15',location:'Range 10 (Kaneohe Bay)',shooter:'Sgt Adams, B',company:'Ares',platoon:'1st Platoon',unit:'A/1/3',weapon:'M27',s1:8,s2:7,s3:6,s4:9,s5:7,s6:5,totalPts:42,maxPts:60,pct:70,qual:'Sharpshooter',notes:'Windy conditions'},
+    {id:2,date:'2026-03-15',location:'Range 10 (Kaneohe Bay)',shooter:'Cpl Patterson, M',company:'Ares',platoon:'1st Platoon',unit:'A/1/1',weapon:'M27',s1:10,s2:9,s3:8,s4:10,s5:9,s6:8,totalPts:54,maxPts:60,pct:90,qual:'Expert',notes:''},
+    {id:3,date:'2026-03-16',location:'Range 10 (Kaneohe Bay)',shooter:'LCpl Torres, J',company:'Banjo',platoon:'2nd Platoon',unit:'B/1/1',weapon:'M4',s1:5,s2:4,s3:3,s4:6,s5:4,s6:2,totalPts:24,maxPts:60,pct:40,qual:'Unqualified',notes:'Remedial training recommended'}
+  ],
+  nextId:11,
+  nextImtpId:5,
+  nextImaId:4
+};
+
+let db = loadDB() || JSON.parse(JSON.stringify(DEFAULT_DB));
+
+let charts = {};
+let activeTab = 'dashboard';
+
+// ── TAB ROUTING ───────────────────────────────────
+document.getElementById('tabs').addEventListener('click', e => {
+  const t = e.target.dataset.tab;
+  if(!t) return;
+  if(t === 'admin'){
+    if(!adminUnlocked){
+      document.getElementById('admin-lock').style.display='flex';
+      return;
+    }
+  }
+  showTab(t);
+});
+
+function showTab(t){
+  activeTab = t;
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('[id^="tab-"]').forEach(el => el.style.display='none');
+  document.querySelector(`[data-tab="${t}"]`).classList.add('active');
+  document.getElementById('tab-'+t).style.display='';
+  render(t);
+}
+
+function render(t){
+  if(t==='dashboard') renderDashboard();
+  else if(t==='enter') renderEntry();
+  else if(t==='imtp') renderIMTP();
+  else if(t==='ima') renderIMA();
+  else if(t==='records') renderRecords();
+  else if(t==='leaderboard') renderLeaderboard();
+  else if(t==='admin') renderAdmin();
+  updateCount();
+}
+
+function updateCount(){
+  document.getElementById('record-count').textContent =
+    `${db.combat.length} combat · ${db.imtp.length} IMTP · ${db.ima.length} IMA`;
+}
+
+function calcStats(data){
+  if(!data.length) return {total:0,hits:0,hitRate:0,avgScore:0,totalRounds:0,totalHits:0};
+  const hits = data.filter(r=>r.result==='Hit').length;
+  const avgScore = data.reduce((s,r)=>s+(+r.score||0),0)/data.length;
+  const totalRounds = data.reduce((s,r)=>s+(+r.rounds||0),0);
+  const totalHits = data.reduce((s,r)=>s+(+r.hits||0),0);
+  return{total:data.length,hits,hitRate:Math.round(hits/data.length*100),avgScore:Math.round(avgScore),totalRounds,totalHits};
+}
+
+// ── DASHBOARD ────────────────────────────────────
+function renderDashboard(){
+  const el = document.getElementById('tab-dashboard');
+  const s = calcStats(db.combat);
+  const byCompany={}, byWeapon={};
+  db.combat.forEach(r=>{
+    if(!byCompany[r.company]) byCompany[r.company]={total:0,hits:0,scores:[]};
+    byCompany[r.company].total++;
+    if(r.result==='Hit') byCompany[r.company].hits++;
+    byCompany[r.company].scores.push(+r.score||0);
+    if(!byWeapon[r.weapon]) byWeapon[r.weapon]={total:0,scores:[]};
+    byWeapon[r.weapon].total++;
+    byWeapon[r.weapon].scores.push(+r.score||0);
+  });
+  const imaAvg = db.ima.length ? Math.round(db.ima.reduce((s,r)=>s+(r.pct||0),0)/db.ima.length) : 0;
+  const imaExperts = db.ima.filter(r=>r.qual==='Expert').length;
+
+  el.innerHTML=`
+  <div class="stat-grid">
+    <div class="stat hit"><div class="label">Hit rate</div><div class="value">${s.hitRate}%</div><div class="sub">${s.hits}/${s.total} engagements</div></div>
+    <div class="stat"><div class="label">Avg score</div><div class="value">${s.avgScore}%</div><div class="sub">across all weapons</div></div>
+    <div class="stat"><div class="label">Total rounds</div><div class="value">${s.totalRounds.toLocaleString()}</div><div class="sub">${s.totalHits} hits on target</div></div>
+    <div class="stat ima"><div class="label">IMA avg</div><div class="value">${imaAvg}%</div><div class="sub">${imaExperts} Expert qual · ${db.ima.length} shooters</div></div>
+  </div>
+  <div class="chart-grid">
+    <div class="chart-card"><div class="section-title">Hit % by company</div><div style="position:relative;height:200px"><canvas id="c-company"></canvas></div></div>
+    <div class="chart-card"><div class="section-title">Avg score by weapon</div><div style="position:relative;height:200px"><canvas id="c-weapon"></canvas></div></div>
+    <div class="chart-card full"><div class="section-title">Score timeline</div><div style="position:relative;height:150px"><canvas id="c-timeline"></canvas></div></div>
+  </div>`;
+
+  const cOpts = {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{max:100,ticks:{callback:v=>v+'%',font:{size:10},color:'#6e6850'},grid:{color:'rgba(255,255,255,.05)'}},x:{ticks:{font:{size:10},color:'#6e6850'}}}};
+  setTimeout(()=>{
+    ['company','weapon','timeline'].forEach(k=>{ if(charts[k]){charts[k].destroy();} });
+    const compL = Object.keys(byCompany);
+    charts.company = new Chart(document.getElementById('c-company'),{type:'bar',data:{labels:compL,datasets:[{label:'Hit %',data:compL.map(c=>Math.round(byCompany[c].hits/byCompany[c].total*100)),backgroundColor:'#4e5125',borderRadius:4}]},options:cOpts});
+    const weapL = Object.keys(byWeapon);
+    charts.weapon = new Chart(document.getElementById('c-weapon'),{type:'bar',data:{labels:weapL,datasets:[{label:'Avg',data:weapL.map(w=>Math.round(byWeapon[w].scores.reduce((a,b)=>a+b,0)/byWeapon[w].scores.length)),backgroundColor:'#c4a265',borderRadius:4}]},options:{...cOpts,scales:{...cOpts.scales,x:{ticks:{font:{size:9},color:'#6e6850',maxRotation:45,autoSkip:false}}}}});
+    const sorted = [...db.combat].sort((a,b)=>new Date(a.date)-new Date(b.date));
+    charts.timeline = new Chart(document.getElementById('c-timeline'),{
+      type:'line',
+      data:{labels:sorted.map(r=>r.shooter.split(' ').pop()),datasets:[{label:'Score',data:sorted.map(r=>+r.score||0),borderColor:'#4e5125',backgroundColor:'rgba(78,81,37,.15)',fill:true,tension:.3,pointRadius:4,pointBackgroundColor:sorted.map(r=>r.result==='Hit'?'#1e7a4a':'#b83232')}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{max:110,ticks:{callback:v=>v+'%',font:{size:10},color:'#6e6850'},grid:{color:'rgba(255,255,255,.05)'}},x:{ticks:{font:{size:9},color:'#6e6850',maxRotation:45}}}}
+    });
+  },50);
+}
+
+// ── DATA ENTRY ───────────────────────────────────
+function renderEntry(){
+  const el = document.getElementById('tab-enter');
+  el.innerHTML=`
+  <div class="success-msg" id="entry-ok">✓ Record saved successfully.</div>
+  <div class="alert" id="entry-err"></div>
+  <div class="section-title" style="margin-bottom:12px">New combat record</div>
+  <div class="entry-grid">
+    <div class="field-group"><label>Event type</label><select id="e-event">${LEGEND.events.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Date</label><input type="date" id="e-date" value="${today()}"></div>
+    <div class="field-group"><label>Location</label><select id="e-loc">${LEGEND.locations.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Shooter name</label><input type="text" id="e-shooter" placeholder="Rank Last, First"></div>
+    <div class="field-group"><label>Company</label><select id="e-company">${LEGEND.companies.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Platoon</label><select id="e-platoon">${LEGEND.platoons.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Squad / Section</label><select id="e-squad">${LEGEND.squads.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Weapon system</label><select id="e-weapon">${LEGEND.weapons.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Range (meters)</label><input type="number" id="e-range" placeholder="e.g. 200"></div>
+    <div class="field-group"><label>Target type</label><select id="e-target">${LEGEND.targets.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Impact zone</label><select id="e-zone"><option value="">—</option>${LEGEND.zones.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Range category</label><select id="e-rangecat">${LEGEND.rangeCategories.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Hits</label><input type="number" id="e-hits" placeholder="0" min="0"></div>
+    <div class="field-group"><label>Rounds fired</label><input type="number" id="e-rounds" placeholder="0" min="1"></div>
+    <div class="field-group"><label>DODIC</label><select id="e-dodic"><option value="">—</option>${LEGEND.dodic.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group" style="grid-column:1/-1"><label>Notes</label><textarea id="e-notes" placeholder="Position, conditions, coaching..."></textarea></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" onclick="saveRecord()">Save record</button>
+    <button class="btn btn-secondary" onclick="clearForm()">Clear</button>
+    <div class="form-note">Score auto-calculated · Hit/Miss set by zone or hits</div>
+  </div>`;
+}
+
+function saveRecord(){
+  const hits = parseFloat(document.getElementById('e-hits').value)||0;
+  const rounds = parseFloat(document.getElementById('e-rounds').value)||0;
+  const zone = document.getElementById('e-zone').value;
+  const shooter = document.getElementById('e-shooter').value.trim();
+  const err = document.getElementById('entry-err');
+  if(!shooter){err.textContent='Shooter name required.';err.style.display='block';return;}
+  if(rounds<1){err.textContent='Rounds fired must be at least 1.';err.style.display='block';return;}
+  err.style.display='none';
+  const score = rounds>0?Math.round(hits/rounds*100):0;
+  const result = zone==='Miss'||(zone===''&&hits===0)?'Miss':'Hit';
+  db.combat.push({
+    id:db.nextId++,
+    event:document.getElementById('e-event').value,
+    location:document.getElementById('e-loc').value,
+    date:document.getElementById('e-date').value,
+    shooter,company:document.getElementById('e-company').value,
+    platoon:document.getElementById('e-platoon').value,
+    squad:document.getElementById('e-squad').value,
+    weapon:document.getElementById('e-weapon').value,
+    range:parseFloat(document.getElementById('e-range').value)||0,
+    target:document.getElementById('e-target').value,
+    zone,hits,rounds,score,result,
+    rangeCat:document.getElementById('e-rangecat').value,
+    dodic:document.getElementById('e-dodic').value,
+    notes:document.getElementById('e-notes').value
+  });
+  saveDB();
+  const ok=document.getElementById('entry-ok');ok.style.display='block';setTimeout(()=>ok.style.display='none',3000);
+  clearForm();updateCount();
+}
+
+function clearForm(){
+  ['e-shooter','e-range','e-notes','e-hits','e-rounds'].forEach(id=>document.getElementById(id).value='');
+}
+
+// ── IMTP ─────────────────────────────────────────
+function renderIMTP(){
+  const el = document.getElementById('tab-imtp');
+  const avgHitPct = db.imtp.length?Math.round(db.imtp.reduce((s,r)=>s+(+r.hitPct||0),0)/db.imtp.length*100):0;
+  el.innerHTML=`
+  <div class="success-msg" id="imtp-ok">✓ IMTP record saved.</div>
+  <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="stat hit"><div class="label">Entries</div><div class="value">${db.imtp.length}</div><div class="sub">drills logged</div></div>
+    <div class="stat"><div class="label">Avg hit %</div><div class="value">${avgHitPct}%</div><div class="sub">across all drills</div></div>
+    <div class="stat"><div class="label">Shooters</div><div class="value">${[...new Set(db.imtp.map(r=>r.shooter))].length}</div><div class="sub">unique individuals</div></div>
+  </div>
+  <div class="section-title" style="margin-bottom:10px">Log IMTP drill</div>
+  <div class="entry-grid">
+    <div class="field-group"><label>Date</label><input type="date" id="i-date" value="${today()}"></div>
+    <div class="field-group"><label>Location</label><select id="i-loc">${LEGEND.locations.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Shooter</label><input type="text" id="i-shooter" placeholder="Rank Last, First"></div>
+    <div class="field-group"><label>Unit</label><input type="text" id="i-unit" placeholder="e.g. A/1/3"></div>
+    <div class="field-group"><label>Drill</label><select id="i-drill">${LEGEND.drills.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Drill type</label><select id="i-drilltype">${LEGEND.drillTypes.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Distance</label><input type="text" id="i-dist" placeholder="e.g. 100m"></div>
+    <div class="field-group"><label>Iteration #</label><input type="number" id="i-iter" placeholder="1" min="1"></div>
+    <div class="field-group"><label>Shots</label><input type="number" id="i-shots" placeholder="0" min="0"></div>
+    <div class="field-group"><label>Hits</label><input type="number" id="i-hits" placeholder="0" min="0"></div>
+    <div class="field-group"><label>Time (sec)</label><input type="number" id="i-time" placeholder="0.00" step="0.01"></div>
+    <div class="field-group"><label>Notes</label><input type="text" id="i-notes" placeholder="Day / Night / conditions"></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary" onclick="saveIMTP()">Save drill</button><button class="btn btn-secondary" onclick="clearImtp()">Clear</button></div>
+  <div style="height:14px"></div>
+  <div class="section-title" style="margin-bottom:8px">Recent IMTP entries</div>
+  <div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Date</th><th>Shooter</th><th>Unit</th><th>Drill</th><th>Dist</th><th>Iter</th><th>Shots</th><th>Hits</th><th>Time</th><th>Hit %</th><th></th></tr></thead>
+    <tbody>${[...db.imtp].reverse().map(r=>`<tr>
+      <td>${r.date}</td><td>${r.shooter}</td><td>${r.unit||''}</td><td>${r.drill}</td>
+      <td>${r.distance||''}</td><td>${r.iteration||''}</td><td>${r.shots||''}</td><td>${r.hits||''}</td>
+      <td>${r.time||''}</td>
+      <td><span class="badge ${(+r.hitPct||0)>=.7?'badge-hit':(+r.hitPct||0)>=.4?'badge-warn':'badge-miss'}">${Math.round((+r.hitPct||0)*100)}%</span></td>
+      <td><button class="btn btn-danger" onclick="deleteImtp(${r.id})">✕</button></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function saveIMTP(){
+  const shooter = document.getElementById('i-shooter').value.trim();
+  if(!shooter){alert('Shooter name required.');return;}
+  const shots = parseFloat(document.getElementById('i-shots').value)||0;
+  const hits = parseFloat(document.getElementById('i-hits').value)||0;
+  db.imtp.push({
+    id:db.nextImtpId++,
+    date:document.getElementById('i-date').value,
+    location:document.getElementById('i-loc').value,
+    shooter,unit:document.getElementById('i-unit').value,
+    drill:document.getElementById('i-drill').value,
+    drillType:document.getElementById('i-drilltype').value,
+    distance:document.getElementById('i-dist').value,
+    iteration:document.getElementById('i-iter').value,
+    shots,hits,
+    time:document.getElementById('i-time').value,
+    hitPct:shots>0?Math.round(hits/shots*100)/100:0,
+    notes:document.getElementById('i-notes').value
+  });
+  saveDB();
+  const ok=document.getElementById('imtp-ok');ok.style.display='block';setTimeout(()=>ok.style.display='none',3000);
+  clearImtp();renderIMTP();updateCount();
+}
+
+function clearImtp(){
+  ['i-shooter','i-unit','i-dist','i-iter','i-shots','i-hits','i-time','i-notes'].forEach(id=>document.getElementById(id).value='');
+}
+
+function deleteImtp(id){
+  if(!confirm('Delete this IMTP record?')) return;
+  db.imtp=db.imtp.filter(r=>r.id!==id);
+  saveDB();renderIMTP();updateCount();
+}
+
+// ── IMA ──────────────────────────────────────────
+function imaQualBadge(q){
+  if(q==='Expert') return 'badge-hit';
+  if(q==='Sharpshooter') return 'badge-ima';
+  if(q==='Marksman') return 'badge-warn';
+  return 'badge-miss';
+}
+
+function calcImaQual(pct){
+  if(pct>=80) return 'Expert';
+  if(pct>=60) return 'Sharpshooter';
+  if(pct>=40) return 'Marksman';
+  return 'Unqualified';
+}
+
+function renderIMA(){
+  const el = document.getElementById('tab-ima');
+  const total = db.ima.length;
+  const avgPct = total ? Math.round(db.ima.reduce((s,r)=>s+r.pct,0)/total) : 0;
+  const experts = db.ima.filter(r=>r.qual==='Expert').length;
+  const unqual = db.ima.filter(r=>r.qual==='Unqualified').length;
+
+  el.innerHTML=`
+  <div class="success-msg" id="ima-ok">✓ IMA record saved.</div>
+  <div class="alert" id="ima-err"></div>
+  <div class="stat-grid">
+    <div class="stat ima"><div class="label">IMA shooters</div><div class="value">${total}</div><div class="sub">total qualifications</div></div>
+    <div class="stat hit"><div class="label">Expert</div><div class="value">${experts}</div><div class="sub">${total?Math.round(experts/total*100):0}% of shooters</div></div>
+    <div class="stat warn"><div class="label">Avg score</div><div class="value">${avgPct}%</div><div class="sub">across all stages</div></div>
+    <div class="stat miss"><div class="label">Unqualified</div><div class="value">${unqual}</div><div class="sub">${total?Math.round(unqual/total*100):0}% need remedial</div></div>
+  </div>
+
+  <div class="section-title" style="margin-bottom:10px">IMA stage overview</div>
+  <div class="ima-stages">
+    ${LEGEND.imaStages.map(st=>{
+      const recs = db.ima;
+      const avg = recs.length ? Math.round(recs.reduce((s,r)=>s+(r[st.id]||0),0)/recs.length/st.maxPts*100) : 0;
+      return `<div class="ima-stage-card">
+        <div class="stage-num">${st.name.split('–')[0].trim()}</div>
+        <div class="stage-name">${st.name.split('–')[1]?.trim()||''}</div>
+        <div style="font-size:10px;color:var(--text3)">${st.description}</div>
+        <div class="ima-progress" style="margin-top:6px"><div class="ima-progress-bar" style="width:${avg}%"></div></div>
+        <div style="font-size:10px;color:var(--text2);margin-top:3px">Avg ${avg}%</div>
+      </div>`;
+    }).join('')}
+  </div>
+
+  <div class="section-title" style="margin-bottom:10px">Log IMA qualification</div>
+  <div class="entry-grid">
+    <div class="field-group"><label>Date</label><input type="date" id="ima-date" value="${today()}"></div>
+    <div class="field-group"><label>Location</label><select id="ima-loc">${LEGEND.locations.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Shooter</label><input type="text" id="ima-shooter" placeholder="Rank Last, First"></div>
+    <div class="field-group"><label>Company</label><select id="ima-company">${LEGEND.companies.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Platoon</label><select id="ima-platoon">${LEGEND.platoons.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    <div class="field-group"><label>Unit</label><input type="text" id="ima-unit" placeholder="e.g. A/1/3"></div>
+    <div class="field-group"><label>Weapon</label><select id="ima-weapon">${LEGEND.weapons.map(v=>`<option>${v}</option>`).join('')}</select></div>
+    ${LEGEND.imaStages.map(st=>`<div class="field-group"><label>${st.name.split('–')[0].trim()} pts (/${st.maxPts})</label><input type="number" id="ima-${st.id}" placeholder="0" min="0" max="${st.maxPts}" oninput="updateImaScore()"></div>`).join('')}
+    <div class="field-group"><label>Total pts (auto)</label><input type="text" id="ima-total" readonly style="opacity:.6"></div>
+    <div class="field-group"><label>Qualification (auto)</label><input type="text" id="ima-qual" readonly style="opacity:.6"></div>
+    <div class="field-group" style="grid-column:1/-1"><label>Notes</label><textarea id="ima-notes" placeholder="Conditions, coaching notes..."></textarea></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" onclick="saveIMA()">Save IMA</button>
+    <button class="btn btn-secondary" onclick="clearIMA()">Clear</button>
+    <div class="form-note">Qualification: Expert ≥80% · Sharpshooter ≥60% · Marksman ≥40%</div>
+  </div>
+  <div style="height:14px"></div>
+  <div class="section-title" style="margin-bottom:8px">IMA records</div>
+  <div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Date</th><th>Shooter</th><th>Co</th><th>Plt</th><th>Weapon</th>
+      ${LEGEND.imaStages.map(st=>`<th>${st.id.toUpperCase()}</th>`).join('')}
+      <th>Total</th><th>%</th><th>Qual</th><th></th></tr></thead>
+    <tbody>${[...db.ima].reverse().map(r=>`<tr>
+      <td>${r.date}</td><td>${r.shooter}</td><td>${r.company}</td><td>${r.platoon}</td><td>${r.weapon}</td>
+      ${LEGEND.imaStages.map(st=>`<td>${r[st.id]??''}</td>`).join('')}
+      <td>${r.totalPts}/${r.maxPts}</td><td>${r.pct}%</td>
+      <td><span class="badge ${imaQualBadge(r.qual)}">${r.qual}</span></td>
+      <td><button class="btn btn-danger" onclick="deleteIMA(${r.id})">✕</button></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function updateImaScore(){
+  let total = 0, max = 0;
+  LEGEND.imaStages.forEach(st=>{
+    const v = parseFloat(document.getElementById(`ima-${st.id}`)?.value)||0;
+    total += v; max += st.maxPts;
+  });
+  const pct = max>0?Math.round(total/max*100):0;
+  if(document.getElementById('ima-total')) document.getElementById('ima-total').value = `${total} / ${max}`;
+  if(document.getElementById('ima-qual')) document.getElementById('ima-qual').value = calcImaQual(pct);
+}
+
+function saveIMA(){
+  const shooter = document.getElementById('ima-shooter').value.trim();
+  const err = document.getElementById('ima-err');
+  if(!shooter){err.textContent='Shooter name required.';err.style.display='block';return;}
+  err.style.display='none';
+  let total=0, max=0;
+  const stageData={};
+  LEGEND.imaStages.forEach(st=>{
+    const v = parseFloat(document.getElementById(`ima-${st.id}`)?.value)||0;
+    stageData[st.id]=v; total+=v; max+=st.maxPts;
+  });
+  const pct = max>0?Math.round(total/max*100):0;
+  db.ima.push({
+    id:db.nextImaId++,
+    date:document.getElementById('ima-date').value,
+    location:document.getElementById('ima-loc').value,
+    shooter,
+    company:document.getElementById('ima-company').value,
+    platoon:document.getElementById('ima-platoon').value,
+    unit:document.getElementById('ima-unit').value,
+    weapon:document.getElementById('ima-weapon').value,
+    ...stageData,
+    totalPts:total, maxPts:max, pct,
+    qual:calcImaQual(pct),
+    notes:document.getElementById('ima-notes').value
+  });
+  saveDB();
+  const ok=document.getElementById('ima-ok');ok.style.display='block';setTimeout(()=>ok.style.display='none',3000);
+  clearIMA();renderIMA();updateCount();
+}
+
+function clearIMA(){
+  ['ima-shooter','ima-unit','ima-notes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  LEGEND.imaStages.forEach(st=>{const el=document.getElementById(`ima-${st.id}`);if(el)el.value='';});
+  if(document.getElementById('ima-total')) document.getElementById('ima-total').value='';
+  if(document.getElementById('ima-qual')) document.getElementById('ima-qual').value='';
+}
+
+function deleteIMA(id){
+  if(!confirm('Delete this IMA record?')) return;
+  db.ima=db.ima.filter(r=>r.id!==id);
+  saveDB();renderIMA();updateCount();
+}
+
+// ── RECORDS ──────────────────────────────────────
+function renderRecords(){
+  const el = document.getElementById('tab-records');
+  el.innerHTML=`
+  <div class="filter-row">
+    <select id="f-company" onchange="filterRecords()"><option value="">All companies</option>${LEGEND.companies.map(v=>`<option>${v}</option>`).join('')}</select>
+    <select id="f-platoon" onchange="filterRecords()"><option value="">All platoons</option>${LEGEND.platoons.map(v=>`<option>${v}</option>`).join('')}</select>
+    <select id="f-weapon" onchange="filterRecords()"><option value="">All weapons</option>${LEGEND.weapons.map(v=>`<option>${v}</option>`).join('')}</select>
+    <select id="f-result" onchange="filterRecords()"><option value="">All results</option><option>Hit</option><option>Miss</option></select>
+    <input type="text" id="f-search" placeholder="Search shooter..." onkeyup="filterRecords()" style="flex:1;min-width:120px">
+  </div>
+  <div id="records-table"></div>`;
+  filterRecords();
+}
+
+function filterRecords(){
+  const comp=document.getElementById('f-company').value;
+  const plat=document.getElementById('f-platoon').value;
+  const weap=document.getElementById('f-weapon').value;
+  const res=document.getElementById('f-result').value;
+  const search=(document.getElementById('f-search').value||'').toLowerCase();
+  const filtered=db.combat.filter(r=>
+    (!comp||r.company===comp)&&(!plat||r.platoon===plat)&&
+    (!weap||r.weapon===weap)&&(!res||r.result===res)&&
+    (!search||r.shooter.toLowerCase().includes(search))
+  );
+  const el=document.getElementById('records-table');
+  if(!filtered.length){el.innerHTML='<div class="empty">No records match the current filters.</div>';return;}
+  el.innerHTML=`<div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Date</th><th>Shooter</th><th>Co</th><th>Plt</th><th>Weapon</th><th>Range</th><th>Target</th><th>Hits</th><th>Rounds</th><th>Score</th><th>Result</th><th></th></tr></thead>
+    <tbody>${filtered.map(r=>`<tr>
+      <td>${r.date}</td><td>${r.shooter}</td><td>${r.company}</td><td>${r.platoon}</td>
+      <td>${r.weapon}</td><td>${r.range}m</td><td>${r.target}</td><td>${r.hits}</td><td>${r.rounds}</td>
+      <td>${Math.round(+r.score)}%</td>
+      <td><span class="badge ${r.result==='Hit'?'badge-hit':'badge-miss'}">${r.result}</span></td>
+      <td><button class="btn btn-danger" onclick="deleteRecord(${r.id})">✕</button></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function deleteRecord(id){
+  if(!confirm('Delete this record?')) return;
+  db.combat=db.combat.filter(r=>r.id!==id);
+  saveDB();filterRecords();updateCount();
+}
+
+// ── LEADERBOARD ──────────────────────────────────
+function renderLeaderboard(){
+  const el = document.getElementById('tab-leaderboard');
+  const byShooter={};
+  db.combat.forEach(r=>{
+    if(!byShooter[r.shooter]) byShooter[r.shooter]={name:r.shooter,total:0,hits:0,scores:[],weapons:new Set(),company:r.company};
+    byShooter[r.shooter].total++;
+    if(r.result==='Hit') byShooter[r.shooter].hits++;
+    byShooter[r.shooter].scores.push(+r.score||0);
+    byShooter[r.shooter].weapons.add(r.weapon);
+  });
+  const shooters=Object.values(byShooter).map(s=>({...s,avgScore:Math.round(s.scores.reduce((a,b)=>a+b,0)/s.scores.length),hitRate:Math.round(s.hits/s.total*100)}));
+  const byScore=[...shooters].sort((a,b)=>b.avgScore-a.avgScore);
+  const byHitRate=[...shooters].sort((a,b)=>b.hitRate-a.hitRate);
+  const byCompany={};
+  db.combat.forEach(r=>{
+    if(!byCompany[r.company]) byCompany[r.company]={total:0,hits:0,scores:[]};
+    byCompany[r.company].total++;
+    if(r.result==='Hit') byCompany[r.company].hits++;
+    byCompany[r.company].scores.push(+r.score||0);
+  });
+  const compRanked=Object.entries(byCompany).map(([name,s])=>({name,avgScore:Math.round(s.scores.reduce((a,b)=>a+b,0)/s.scores.length),hitRate:Math.round(s.hits/s.total*100),total:s.total})).sort((a,b)=>b.avgScore-a.avgScore);
+  const maxScore=Math.max(...byScore.map(s=>s.avgScore),1);
+  const maxHR=Math.max(...byHitRate.map(s=>s.hitRate),1);
+  const rankCls=i=>i===0?'gold':i===1?'silver':i===2?'bronze':'';
+
+  el.innerHTML=`
+  <div class="leaderboard">
+    <div class="lb-card">
+      <div class="section-title" style="margin-bottom:10px">Top shooters — avg score</div>
+      ${byScore.slice(0,8).map((s,i)=>`<div class="lb-row">
+        <div class="lb-rank ${rankCls(i)}">${i+1}</div>
+        <div style="flex:1"><div class="lb-name">${s.name}</div><div class="lb-sub">${s.company} · ${s.total} engagements</div></div>
+        <div class="lb-bar-wrap"><div class="lb-bar" style="width:${Math.round(s.avgScore/maxScore*100)}%"></div></div>
+        <div class="lb-score">${s.avgScore}%</div>
+      </div>`).join('')}
+    </div>
+    <div class="lb-card">
+      <div class="section-title" style="margin-bottom:10px">Top shooters — hit rate</div>
+      ${byHitRate.slice(0,8).map((s,i)=>`<div class="lb-row">
+        <div class="lb-rank ${rankCls(i)}">${i+1}</div>
+        <div style="flex:1"><div class="lb-name">${s.name}</div><div class="lb-sub">${s.company} · ${s.weapons.size} weapon(s)</div></div>
+        <div class="lb-bar-wrap"><div class="lb-bar" style="width:${Math.round(s.hitRate/maxHR*100)}%;background:var(--tan)"></div></div>
+        <div class="lb-score">${s.hitRate}%</div>
+      </div>`).join('')}
+    </div>
+  </div>
+  <div class="section-title" style="margin-bottom:10px">Company standings</div>
+  <div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Rank</th><th>Company</th><th>Engagements</th><th>Avg score</th><th>Hit rate</th></tr></thead>
+    <tbody>${compRanked.map((c,i)=>`<tr>
+      <td>${i+1}</td><td>${c.name}</td><td>${c.total}</td><td>${c.avgScore}%</td>
+      <td><span class="badge ${c.hitRate>=80?'badge-hit':c.hitRate>=50?'badge-warn':'badge-miss'}">${c.hitRate}%</span></td>
+    </tr>`).join('')}</tbody>
+  </table></div>
+  <div class="section-title" style="margin-bottom:10px">IMA qualification standings</div>
+  <div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Rank</th><th>Shooter</th><th>Company</th><th>Score</th><th>Qualification</th></tr></thead>
+    <tbody>${[...db.ima].sort((a,b)=>b.pct-a.pct).map((r,i)=>`<tr>
+      <td>${i+1}</td><td>${r.shooter}</td><td>${r.company}</td><td>${r.pct}%</td>
+      <td><span class="badge ${imaQualBadge(r.qual)}">${r.qual}</span></td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+// ── ADMIN ─────────────────────────────────────────
+function renderAdmin(){
+  const el = document.getElementById('tab-admin');
+  el.innerHTML=`
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+    <div style="font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;color:#e06060;letter-spacing:.1em;text-transform:uppercase">⚿ Admin Panel</div>
+    <div style="font-size:11px;color:#aa6060;background:rgba(120,20,20,.2);border:1px solid rgba(184,50,50,.25);padding:3px 10px;border-radius:4px">RESTRICTED ACCESS</div>
+    <button class="btn btn-secondary" style="margin-left:auto;font-size:11px" onclick="lockAdmin()">Lock admin</button>
+  </div>
+
+  <div class="admin-stat-grid">
+    <div class="admin-stat"><div class="value">${db.combat.length}</div><div class="label">Combat records</div></div>
+    <div class="admin-stat"><div class="value">${db.imtp.length}</div><div class="label">IMTP entries</div></div>
+    <div class="admin-stat"><div class="value">${db.ima.length}</div><div class="label">IMA records</div></div>
+  </div>
+
+  <div class="admin-section">
+    <div class="section-title">Database management</div>
+    <p style="font-size:12px;color:#aa6060;margin-bottom:12px">⚠ Destructive actions cannot be undone.</p>
+    <div class="admin-actions">
+      <button class="btn btn-admin" onclick="adminClearCombat()">Clear all combat records</button>
+      <button class="btn btn-admin" onclick="adminClearIMTP()">Clear all IMTP records</button>
+      <button class="btn btn-admin" onclick="adminClearIMA()">Clear all IMA records</button>
+      <button class="btn btn-admin" style="background:#5a1a1a" onclick="adminClearAll()">⚠ Clear ALL data</button>
+    </div>
+  </div>
+
+  <div class="admin-section">
+    <div class="section-title">Export data (JSON)</div>
+    <div class="admin-actions" style="margin-bottom:8px">
+      <button class="btn btn-secondary" onclick="exportData('combat')">Export combat</button>
+      <button class="btn btn-secondary" onclick="exportData('imtp')">Export IMTP</button>
+      <button class="btn btn-secondary" onclick="exportData('ima')">Export IMA</button>
+      <button class="btn btn-secondary" onclick="exportData('all')">Export all</button>
+    </div>
+    <div class="export-area" id="export-out">Select an export above...</div>
+  </div>
+
+  <div class="admin-section">
+    <div class="section-title">System info</div>
+    <table class="data-table" style="font-size:12px">
+      <tbody>
+        <tr><td style="color:var(--text3);width:160px">Unit</td><td>3D LCT · Kaneohe Bay</td></tr>
+        <tr><td style="color:var(--text3)">Period</td><td>Active</td></tr>
+        <tr><td style="color:var(--text3)">Next combat ID</td><td>${db.nextId}</td></tr>
+        <tr><td style="color:var(--text3)">Next IMTP ID</td><td>${db.nextImtpId}</td></tr>
+        <tr><td style="color:var(--text3)">Next IMA ID</td><td>${db.nextImaId}</td></tr>
+        <tr><td style="color:var(--text3)">Session</td><td>Active · in-memory only</td></tr>
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function lockAdmin(){
+  adminUnlocked = false;
+  showTab('dashboard');
+}
+
+function adminClearCombat(){
+  if(!confirm('Delete ALL combat records? This cannot be undone.')) return;
+  db.combat=[]; db.nextId=1; saveDB(); renderAdmin(); updateCount();
+}
+function adminClearIMTP(){
+  if(!confirm('Delete ALL IMTP records?')) return;
+  db.imtp=[]; db.nextImtpId=1; saveDB(); renderAdmin(); updateCount();
+}
+function adminClearIMA(){
+  if(!confirm('Delete ALL IMA records?')) return;
+  db.ima=[]; db.nextImaId=1; saveDB(); renderAdmin(); updateCount();
+}
+function adminClearAll(){
+  if(!confirm('DELETE ALL DATA across all tabs? This cannot be undone.')) return;
+  db.combat=[]; db.imtp=[]; db.ima=[];
+  db.nextId=1; db.nextImtpId=1; db.nextImaId=1;
+  saveDB(); renderAdmin(); updateCount();
+}
+function exportData(type){
+  let data;
+  if(type==='combat') data = db.combat;
+  else if(type==='imtp') data = db.imtp;
+  else if(type==='ima') data = db.ima;
+  else data = {combat:db.combat, imtp:db.imtp, ima:db.ima};
+  document.getElementById('export-out').textContent = JSON.stringify(data, null, 2);
+}
+
+// ── UTILS ─────────────────────────────────────────
+function today(){ return new Date().toISOString().slice(0,10); }
+
+// ── INIT ──────────────────────────────────────────
+render('dashboard');
+</script>
+</body>
+</html>
